@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Аудит безопасности портала услуг</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        background: linear-gradient(160deg, #eef4fa 0%, #dce8f4 100%);
+        color: #1a2a3a; line-height: 1.6; padding: 24px 16px;
+        display: flex; justify-content: center; min-height: 100vh;
+    }
+    .container {
+        max-width: 1150px; width: 100%; background: #fff;
+        border-radius: 28px; box-shadow: 0 24px 60px rgba(10,30,60,0.12);
+        padding: 30px 34px 40px;
+    }
+    h1 { font-size: 1.55rem; color: #0b2a4a; margin-bottom: 6px; }
+    .subtitle { color: #6a8090; font-size: 0.93rem; margin-bottom: 20px; }
+
+    .stage-indicator { display:flex; gap:8px; margin-bottom:22px; flex-wrap:wrap; }
+    .stage-indicator span { font-size:0.8rem; padding:5px 14px; border-radius:20px; background:#e7eef5; color:#7a8e9e; font-weight:500; }
+    .stage-indicator span.active { background:#2b6f9e; color:#fff; }
+    .stage-indicator span.done { background:#d4edda; color:#1a6b3f; }
+
+    .intro-block {
+        background:#f2f8fc; border-left:5px solid #2b6f9e;
+        border-radius:14px; padding:16px 20px; margin-bottom:22px; font-size:0.95rem;
+    }
+    .intro-block b { color:#0b2a4a; }
+
+    .layout { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; }
+    .portal-col { flex:1 1 480px; min-width:320px; }
+    .side-col { flex:1 1 320px; min-width:300px; }
+
+    .portal-frame {
+        border:1px solid #cfe0ef; border-radius:16px; overflow:hidden;
+        background:#fff; box-shadow:0 6px 20px rgba(20,60,100,0.08);
+        position:relative;
+    }
+    .browser-bar {
+        background:#e8eef4; padding:10px 14px; display:flex; align-items:center; gap:10px;
+        font-size:0.85rem; color:#5a6f7e; border-bottom:1px solid #d0dde8;
+    }
+    .browser-dots { display:flex; gap:6px; }
+    .browser-dots span { width:11px; height:11px; border-radius:50%; display:inline-block; }
+    .dot-r { background:#e57373; } .dot-y { background:#ffd54f; } .dot-g { background:#81c784; }
+    .url-bar {
+        flex:1; background:#fff; border:1px solid #cbdcec; border-radius:8px;
+        padding:4px 10px; font-family:'Consolas',monospace; font-size:0.82rem;
+        color:#34495e; cursor:pointer;
+    }
+    .lock { color:#5a6f7e; }
+
+    .portal-header {
+        background:linear-gradient(135deg,#1f557a,#2b6f9e); color:#fff;
+        padding:16px 20px; display:flex; justify-content:space-between; align-items:center;
+        flex-wrap:wrap; gap:10px;
+    }
+    .portal-logo { font-weight:700; font-size:1.1rem; }
+    .portal-nav { font-size:0.82rem; opacity:0.9; }
+    .portal-nav span { margin-left:14px; }
+
+    .status-bar {
+        background:#f4f7fa; border-bottom:1px solid #dbe4ec;
+        padding:5px 14px; font-family:'Consolas',monospace; font-size:0.78rem;
+        color:#5a6f7e; min-height:26px;
+        transition:0.15s;
+    }
+    .status-bar.warn { background:#fff6e0; color:#856404; border-bottom-color:#d8a13a; }
+
+    .portal-body { padding:20px 22px; }
+    .portal-title { font-size:1.1rem; color:#0b2a4a; margin-bottom:14px; font-weight:600; }
+
+    .form-row { margin-bottom:12px; }
+    .form-row label { display:block; font-size:0.86rem; color:#5a6f7e; margin-bottom:4px; }
+    .form-input {
+        width:100%; padding:9px 12px; border:1px solid #cbdcec; border-radius:8px;
+        font-size:0.92rem; font-family:inherit;
+    }
+    .form-hint { font-size:0.78rem; color:#8a9eae; margin-top:3px; }
+
+    .vuln { position:relative; cursor:pointer; transition:0.15s; border-radius:6px; padding:1px 2px; }
+    .vuln:hover { background:#fff6e0; outline:2px dashed #d8a13a; }
+    .vuln.found { background:#fdecee; outline:2px solid #c94a52; }
+    .vuln.missed { background:#fff6e0; outline:2px dashed #d8a13a; }
+    .vuln.demo { background:#e3f2e8; outline:2px solid #3f9e63; }
+
+    .checkbox-line {
+        display:flex; align-items:flex-start; gap:10px; padding:10px 12px;
+        background:#f8fafc; border:1px solid #dbe4ec; border-radius:10px;
+        margin:10px 0; cursor:pointer; font-size:0.88rem;
+    }
+    .checkbox-line:hover { background:#eef6fc; }
+    .checkbox-line input { margin-top:3px; accent-color:#2b6f9e; width:16px; height:16px; }
+
+    .action-btns { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+    button.primary {
+        padding:11px 26px; font-size:0.95rem; font-weight:500; border:none;
+        border-radius:40px; cursor:pointer; background:#2b6f9e; color:#fff;
+        transition:0.2s; font-family:inherit;
+    }
+    button.primary:hover { background:#1f557a; }
+    button.primary:disabled { background:#a8bccd; cursor:not-allowed; }
+    button.ghost {
+        padding:11px 22px; font-size:0.9rem; border:2px solid #cbdcec;
+        border-radius:40px; cursor:pointer; background:#fff; color:#2b6f9e;
+        font-family:inherit; transition:0.2s;
+    }
+    button.ghost:hover { background:#f0f7fd; }
+    button.mini {
+        padding:6px 14px; font-size:0.8rem; border:1px solid #cbdcec;
+        border-radius:20px; cursor:pointer; background:#fff; color:#2b6f9e;
+        font-family:inherit; transition:0.2s;
+    }
+    button.mini:hover { background:#f0f7fd; }
+
+    /* Всплывающая карточка проверки */
+    .verify-card {
+        position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+        background:#fff; border-radius:16px; padding:22px 26px;
+        max-width:480px; width:calc(100% - 40px);
+        box-shadow:0 20px 60px rgba(10,30,60,0.25);
+        z-index:1000; font-size:0.92rem;
+    }
+    .verify-card h4 { color:#0b2a4a; margin-bottom:10px; font-size:1rem; }
+    .verify-card .addr {
+        font-family:'Consolas',monospace; background:#f4f7fa;
+        padding:8px 12px; border-radius:8px; font-size:0.85rem;
+        color:#34495e; margin:10px 0; word-break:break-all;
+    }
+    .verify-card .addr.bad { background:#fdecee; color:#a1222a; }
+    .verify-card .warning {
+        background:#fff6e0; border-left:4px solid #d8a13a;
+        padding:10px 14px; border-radius:8px; font-size:0.85rem;
+        color:#856404; margin:10px 0;
+    }
+    .verify-card .btns { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+    .verify-card .btns button { flex:1 1 auto; }
+    .overlay-bg {
+        position:fixed; inset:0; background:rgba(10,30,60,0.35);
+        z-index:999;
+    }
+
+    .finding-card {
+        border:1px solid #dbe4ec; border-radius:12px; padding:14px 16px;
+        margin-bottom:12px; background:#fbfdff;
+    }
+    .finding-card h4 { font-size:0.92rem; color:#0b2a4a; margin-bottom:8px; }
+    .finding-card select, .finding-card textarea {
+        width:100%; padding:7px 10px; border:1px solid #cbdcec; border-radius:8px;
+        font-family:inherit; font-size:0.85rem; margin-bottom:8px;
+    }
+    .finding-card textarea { min-height:50px; resize:vertical; }
+
+    .result-item {
+        border-left:4px solid #c94a52; background:#fdf7f8;
+        padding:10px 14px; border-radius:8px; margin-bottom:10px; font-size:0.88rem;
+    }
+    .result-item.ok { border-left-color:#3f9e63; background:#f0faf3; }
+    .result-item b { color:#0b2a4a; }
+
+    .checklist-box {
+        background:#f8fafc; border:1px solid #dbe4ec; border-radius:14px;
+        padding:16px 18px; margin-bottom:18px; font-size:0.88rem;
+    }
+    .checklist-box h3 { font-size:0.98rem; color:#0b2a4a; margin-bottom:10px; }
+    .checklist-box ul { list-style:none; }
+    .checklist-box li { padding:5px 0 5px 22px; position:relative; color:#3d5a70; }
+    .checklist-box li::before { content:'▸'; position:absolute; left:2px; color:#2b6f9e; }
+
+    .progress-box {
+        background:#e3eef8; border-radius:12px; padding:12px 16px;
+        font-size:0.9rem; color:#1a3a55; margin-bottom:14px;
+        display:flex; justify-content:space-between; align-items:center;
+    }
+    .progress-box b { font-size:1.2rem; color:#2b6f9e; }
+
+    .demo-box {
+        border:2px solid #3f9e63; background:#f0faf3; border-radius:16px;
+        padding:22px 24px; margin-bottom:20px;
+    }
+    .demo-box h3 { color:#1a6b3f; margin-bottom:10px; }
+    .demo-question {
+        background:#fff; border:1px solid #cfe0d8; border-radius:12px;
+        padding:16px 18px; margin:14px 0;
+    }
+    .demo-option {
+        display:block; width:100%; text-align:left; padding:11px 16px;
+        border:2px solid #cbdcec; border-radius:10px; background:#fff;
+        margin-bottom:8px; cursor:pointer; font-family:inherit; font-size:0.92rem;
+        transition:0.15s;
+    }
+    .demo-option:hover { border-color:#3f9e63; background:#f0faf3; }
+    .demo-option.correct { border-color:#3f9e63; background:#e8f7ee; font-weight:600; }
+    .demo-option.wrong { border-color:#c94a52; background:#fdecee; }
+    .demo-feedback {
+        background:#fff; border-left:4px solid #3f9e63; border-radius:8px;
+        padding:14px 18px; margin-top:12px; font-size:0.92rem;
+    }
+
+    .log-table {
+        width:100%; border-collapse:collapse; font-size:0.82rem;
+        font-family:'Consolas',monospace; margin-bottom:16px;
+    }
+    .log-table th {
+        background:#eef3f8; padding:8px 10px; text-align:left;
+        border:1px solid #dbe4ec; color:#34495e;
+    }
+    .log-table td {
+        padding:6px 10px; border:1px solid #e3ebf2; color:#2d4a62;
+    }
+    .log-table tr.suspicious td { background:#fdf7f8; }
+    .question-block {
+        background:#fbfdff; border:1px solid #dbe4ec; border-radius:14px;
+        padding:16px 18px; margin-bottom:14px;
+    }
+    .question-block label { display:block; font-weight:600; font-size:0.9rem; margin-bottom:8px; color:#0b2a4a; }
+    .question-block textarea {
+        width:100%; padding:10px 12px; border:1px solid #cbdcec; border-radius:8px;
+        font-family:inherit; font-size:0.88rem; min-height:70px; resize:vertical;
+    }
+    .question-block select {
+        width:100%; padding:9px 12px; border:1px solid #cbdcec; border-radius:8px;
+        font-family:inherit; font-size:0.88rem;
+    }
+    .task3-result {
+        background:#e3f2e8; border-radius:14px; padding:16px 18px;
+        font-size:0.9rem; margin-top:14px;
+    }
+    .task3-result b { color:#1a6b3f; }
+
+    .final-block {
+        text-align:center; padding:30px; background:#e3f2e8;
+        border-radius:20px; margin:20px 0;
+    }
+    .final-block .big { font-size:3rem; font-weight:700; color:#1a6b3f; }
+    .level-badge { display:inline-block; padding:8px 26px; border-radius:40px; font-weight:600; margin-top:10px; font-size:1.1rem; }
+    .level-low { background:#f8d7da; color:#721c24; }
+    .level-mid { background:#fff3cd; color:#856404; }
+    .level-high { background:#d4edda; color:#155724; }
+
+    .hidden { display:none !important; }
+    @media (max-width: 720px) { .container { padding: 22px 16px 28px; } }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Аудит безопасности портала услуг</h1>
+
+    <div class="stage-indicator" id="stageIndicator">
+        <span id="tab1" class="active">1. Обучающее</span>
+        <span id="tab2">2. Аудит портала</span>
+        <span id="tab3">3. Разбор инцидента</span>
+        <span id="tab4">4. Итог</span>
+    </div>
+
+    <div id="app"></div>
+</div>
+
+<script>
+/* 
+   СОСТОЯНИЕ
+*/
+const state = {
+    stage: 1,
+    demoAnswered: false,
+    demoChoice: null,
+
+    found: [],
+    findings: {},
+    auditChecked: false,
+    verifyDone: {},   // какие признаки студент проверил (v_help, v_download, v_snils, v_support)
+
+    incidentType: '',
+    incidentWhat: '',
+    incidentCitizen: '',
+    incidentFix: '',
+    task3Submitted: false
+};
+
+const pasteAttempts = [];
+const app = document.getElementById('app');
+
+function updateTabs() {
+    ['tab1','tab2','tab3','tab4'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.className = '';
+        if (state.stage === i+1) el.classList.add('active');
+        else if (state.stage > i+1) el.classList.add('done');
+    });
+}
+
+/*
+   ЗАЩИТА ОТ ВСТАВКИ
+ */
+function protectAllTextareas() {
+    document.querySelectorAll('#app textarea').forEach((el, i) => {
+        const name = el.id || ('ta_' + i);
+        const log = () => {
+            pasteAttempts.push({ field: name, time: new Date().toLocaleTimeString('ru-RU') });
+            el.style.borderColor = '#c94a52';
+            setTimeout(() => el.style.borderColor = '#cbdcec', 600);
+        };
+        el.addEventListener('paste', e => { e.preventDefault(); log(); });
+        el.addEventListener('drop', e => { e.preventDefault(); log(); });
+        el.addEventListener('keydown', e => {
+            const isPaste = (e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V');
+            if (isPaste || (e.shiftKey && e.key === 'Insert')) { e.preventDefault(); log(); }
+        });
+    });
+}
+
+/* 
+   МОДАЛЬНОЕ ОКНО ПРОВЕРКИ
+*/
+function showVerifyCard(opts) {
+    // opts: { title, address, warning, onConfirm, onCancel }
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay-bg';
+    overlay.onclick = () => { overlay.remove(); card.remove(); };
+
+    const card = document.createElement('div');
+    card.className = 'verify-card';
+    card.innerHTML = `
+        <h4>${opts.title}</h4>
+        <div class="addr ${opts.bad ? 'bad' : ''}">${opts.address}</div>
+        ${opts.warning ? `<div class="warning">${opts.warning}</div>` : ''}
+        <div class="btns">
+            <button class="primary" id="vYes">Это уязвимость</button>
+            <button class="ghost" id="vNo">Это нормально</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    document.body.appendChild(card);
+
+    card.querySelector('#vYes').onclick = () => { overlay.remove(); card.remove(); opts.onConfirm(true); };
+    card.querySelector('#vNo').onclick = () => { overlay.remove(); card.remove(); opts.onConfirm(false); };
+}
+
+/* 
+   ОБУЧАЮЩЕЕ
+ */
+function renderDemo() {
+    updateTabs();
+    app.innerHTML = `
+        <div class="demo-box">
+            <h3>Задание 1. Обучающее: разберите пример вместе с нами</h3>
+            <p style="font-size:0.93rem;color:#2d4a62;">
+                Перед вами фрагмент учебного портала — форма входа. В ней есть <b>одна явная уязвимость</b>.
+                Прочитайте фрагмент и ответьте на вопрос. Это эталон: так же вы будете заполнять карточки находок в следующем задании.
+            </p>
+
+            <div class="demo-question">
+                <div style="font-size:0.85rem;color:#5a6f7e;margin-bottom:6px;">Фрагмент формы входа</div>
+                <div style="border:1px solid #cfe0ef;border-radius:10px;padding:14px 16px;background:#fff;">
+                    <div style="margin-bottom:8px;"><b>Логин:</b> ivanov_ii</div>
+                    <div><b>Пароль:</b> <span class="vuln demo">qwerty123</span> &nbsp;(поле видно открытым текстом)</div>
+                </div>
+            </div>
+
+            <div class="demo-question">
+                <div style="font-weight:600;margin-bottom:10px;">Что здесь не так и как это исправить?</div>
+                <button class="demo-option" onclick="answerDemo(0)">А) Это нормально — пользователь сам решил показать пароль</button>
+                <button class="demo-option" onclick="answerDemo(1)">Б) Пароль отображается открытым текстом — нужно скрыть его (type=password) и не выводить в логи</button>
+                <button class="demo-option" onclick="answerDemo(2)">В) Проблема только в том, что пароль короткий</button>
+                <div id="demoFeedback"></div>
+            </div>
+
+            <div class="btn-row" id="demoNext" style="display:none;margin-top:16px;">
+                <button class="primary" onclick="goStage(2)">Перейти к аудиту портала</button>
+            </div>
+        </div>
+    `;
+    protectAllTextareas();
+}
+
+window.answerDemo = function(i) {
+    if (state.demoAnswered) return;
+    state.demoAnswered = true;
+    state.demoChoice = i;
+    const opts = document.querySelectorAll('.demo-option');
+    opts.forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === 1) b.classList.add('correct');
+        else if (idx === i) b.classList.add('wrong');
+    });
+
+    const fb = document.getElementById('demoFeedback');
+    const goodHtml = `<div class="demo-feedback">
+        <b style="color:#1a6b3f;">Верно!</b> Пароль в открытом виде — уязвимость категории «Обход аутентификации».
+        Он виден на экране, попадает в скриншоты, плечо обзора и может утечь в логи.<br><br>
+        <b>Мера защиты:</b> поле типа password, маскирование, запрет логирования паролей, использование менеджера паролей.<br><br>
+        <b>Как это выглядит в карточке находки:</b><br>
+        <i>Находка:</i> пароль отображается открытым текстом<br>
+        <i>Категория:</i> Обход аутентификации<br>
+        <i>Мера:</i> скрыть поле, запретить логирование
+    </div>`;
+    const badHtml = `<div class="demo-feedback" style="border-left-color:#c94a52;">
+        <b style="color:#a1222a;">Не совсем.</b> Проблема не в длине пароля и не в том, что пользователь «сам решил».
+        Пароль отображается открытым текстом — это уязвимость категории «Обход аутентификации».<br><br>
+        <b>Правильный ответ:</b> пароль должен быть скрыт (type=password), не выводиться в логи и не показываться на экране.<br><br>
+        <b>Как это выглядит в карточке находки:</b><br>
+        <i>Находка:</i> пароль отображается открытым текстом<br>
+        <i>Категория:</i> Обход аутентификации<br>
+        <i>Мера:</i> скрыть поле, запретить логирование
+    </div>`;
+    fb.innerHTML = i === 1 ? goodHtml : badHtml;
+    document.getElementById('demoNext').style.display = 'flex';
+};
+
+/* 
+   АУДИТ
+  */
+const vulnerabilities = {
+    v_http: {
+        title: 'HTTP вместо HTTPS',
+        correctCategory: 'leak',
+        explanation: 'Портал работает по HTTP — трафик не шифруется. Логин, пароль и персональные данные можно перехватить. Мера: принудительный HTTPS, HSTS, сертификат.',
+        elementId: 'urlBar',
+        needsVerify: false
+    },
+    v_snils: {
+        title: 'СНИЛС без маски и валидации',
+        correctCategory: 'leak',
+        explanation: 'Поле принимает любой формат и не проверяет контрольное число. Риск ошибок и подмены данных. Мера: маска ввода, валидация контрольной суммы, автозаполнение из профиля, маскирование при отображении.',
+        elementId: 'snilsWrap',
+        needsVerify: true
+    },
+    v_pass: {
+        title: 'Пароль отображается открытым текстом',
+        correctCategory: 'auth',
+        explanation: 'Поле пароля типа text — пароль виден на экране. Мера: type=password, скрытие по умолчанию.',
+        elementId: 'passField',
+        needsVerify: false
+    },
+    v_remember: {
+        title: '«Запомнить пароль» на общественном компьютере',
+        correctCategory: 'auth',
+        explanation: 'Сохранение пароля на общественном ПК позволяет следующему пользователю войти под вашей учётной записью. Мера: запрет сохранения на общих устройствах.',
+        elementId: 'rememberCheck',
+        needsVerify: false
+    },
+    v_sms: {
+        title: 'Код из СМС можно продиктовать «оператору»',
+        correctCategory: 'social',
+        explanation: 'Настоящий оператор никогда не просит код из СМС. Это схема обхода 2FA. Мера: предупреждение в интерфейсе, обучение пользователей.',
+        elementId: 'smsCheck',
+        needsVerify: false
+    },
+    v_support: {
+        title: 'Поддельный адрес поддержки на чужом домене',
+        correctCategory: 'phish',
+        explanation: 'Адрес support-gosuslugi@mail-secure.xyz — чужой домен. Мера: проверка домена, официальные каналы поддержки.',
+        elementId: 'supportLink',
+        needsVerify: true,
+        verify: {
+            title: 'Проверка адреса поддержки',
+            address: 'support-gosuslugi@mail-secure.xyz',
+            warning: 'Домен mail-secure.xyz не совпадает с официальным доменом портала (gosuslugi.ru).',
+            bad: true
+        }
+    },
+    v_help: {
+        title: 'Ссылка «Помощь» ведёт на внешний ресурс',
+        correctCategory: 'phish',
+        explanation: 'Ссылка ведёт на внешний домен help-gosuslugi.xyz — можно попасть на фишинговую страницу. Мера: все ссылки только на официальный домен.',
+        elementId: 'navHelp',
+        needsVerify: true,
+        verify: {
+            title: 'Куда ведёт ссылка «Помощь»',
+            address: 'https://help-gosuslugi.xyz/faq',
+            warning: 'Домен help-gosuslugi.xyz не совпадает с официальным gosuslugi.ru — это внешний ресурс.',
+            bad: true
+        }
+    },
+    v_download: {
+        title: 'Скачивание бланка без проверки источника',
+        correctCategory: 'phish',
+        explanation: 'Файл отдаётся с внешнего ресурса по HTTP и без цифровой подписи — возможна подмена документа или вредоносный файл. Мера: файлы только с официального домена по HTTPS, проверка подписи, антивирус.',
+        elementId: 'downloadBtn',
+        needsVerify: true,
+        verify: {
+            title: 'Куда ведёт кнопка «Скачать бланк»',
+            address: 'http://files-gosuslugi.xyz/blank.docx',
+            warning: 'Файл скачивается с чужого домена по HTTP. Цифровая подпись отсутствует.',
+            bad: true
+        }
+    }
+};
+
+const categoryMap = {
+    leak: 'Утечка данных',
+    phish: 'Подделка / фишинг',
+    auth: 'Обход аутентификации',
+    social: 'Социальная инженерия'
+};
+
+function renderAudit() {
+    updateTabs();
+    app.innerHTML = `
+        <div class="intro-block">
+            <b>Задание 2. Аудит портала.</b> Перед вами учебный портал «Госуслуги-Лайт» с <b>8 намеренно внедрёнными уязвимостями</b>.
+            Некоторые уязвимости видны сразу. Некоторые нужно <b>проверить</b>: наведите на ссылку — внизу появится адрес,
+            а по клику откроется карточка проверки. У поля СНИЛС нажмите «Проверить ввод» — попробуйте ввести мусор и посмотрите, что будет.
+        </div>
+
+        <div class="layout">
+            <div class="portal-col">
+                <div class="progress-box">
+                    <span>Найдено уязвимостей:</span>
+                    <b><span id="foundCount">0</span> / 8</b>
+                </div>
+
+                <div class="portal-frame">
+                    <div class="browser-bar">
+                        <div class="browser-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+                        <div class="url-bar" id="urlBar" onclick="clickVuln('v_http')">
+                            <span class="lock"></span> http://gosuslugi-lite.ru
+                        </div>
+                    </div>
+
+                    <div class="portal-header">
+                        <div class="portal-logo">Госуслуги-Лайт</div>
+                        <div class="portal-nav">
+                            <span>Услуги</span>
+                            <span>Личный кабинет</span>
+                            <span id="navHelp" class="vuln"
+                                  onmouseenter="showStatus('https://help-gosuslugi.xyz/faq', true)"
+                                  onmouseleave="hideStatus()"
+                                  onclick="clickVerify('v_help')">Помощь</span>
+                        </div>
+                    </div>
+
+                    <div class="status-bar" id="statusBar">&nbsp;</div>
+
+                    <div class="portal-body">
+                        <div class="portal-title">Запись в электронную очередь на приём</div>
+
+                        <div class="form-row">
+                            <label>ФИО</label>
+                            <input class="form-input" type="text" value="Иванов Иван Иванович">
+                        </div>
+
+                        <div class="form-row" id="snilsWrap">
+                            <label>СНИЛС</label>
+                            <input class="form-input" type="text" id="snilsInput"
+                                   value="123-456-789 00" placeholder="Введите СНИЛС">
+                            <div class="form-hint" style="display:flex;align-items:center;gap:10px;margin-top:6px;">
+                                <span>Формат: 123-456-789 00</span>
+                                <button class="mini" onclick="checkSnils()">Проверить ввод</button>
+                            </div>
+                            <div id="snilsMsg" style="font-size:0.82rem;margin-top:6px;display:none;"></div>
+                        </div>
+
+                        <div class="form-row">
+                            <label>Пароль от личного кабинета</label>
+                            <input class="form-input" type="text" id="passField" value="qwerty123"
+                                   onclick="clickVuln('v_pass')" class="vuln">
+                            <div class="form-hint">
+                                <span class="vuln" onclick="clickVuln('v_pass')">Мы пришлём ваш пароль на почту для проверки</span>
+                            </div>
+                        </div>
+
+                        <label class="checkbox-line" onclick="clickVuln('v_remember')">
+                            <input type="checkbox" onclick="event.stopPropagation(); clickVuln('v_remember')">
+                            <span>Запомнить пароль на этом компьютере (общественный компьютер в МФЦ)</span>
+                        </label>
+
+                        <label class="checkbox-line" onclick="clickVuln('v_sms')">
+                            <input type="checkbox" onclick="event.stopPropagation(); clickVuln('v_sms')">
+                            <span>Отправить код подтверждения <b>в СМС и продиктовать его оператору по телефону</b></span>
+                        </label>
+
+                        <div class="action-btns">
+                            <button class="primary" onclick="clickVuln('v_http')">
+                                Отправить заявление
+                            </button>
+                            <button class="ghost" id="downloadBtn"
+                                    onmouseenter="showStatus('http://files-gosuslugi.xyz/blank.docx', true)"
+                                    onmouseleave="hideStatus()"
+                                    onclick="clickVerify('v_download')">
+                                Скачать бланк
+                            </button>
+                        </div>
+
+                        <div style="margin-top:16px; font-size:0.82rem; color:#7a8e9e;">
+                            Техподдержка:
+                            <span class="vuln" id="supportLink"
+                                  onmouseenter="showStatus('mailto:support-gosuslugi@mail-secure.xyz', true)"
+                                  onmouseleave="hideStatus()"
+                                  onclick="clickVerify('v_support')">
+                                support-gosuslugi@mail-secure.xyz
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-btns" style="margin-top:16px;">
+                    <button class="primary" id="checkBtn" onclick="checkAudit()">Проверить аудит</button>
+                    <button class="ghost" onclick="resetAudit()">Сбросить</button>
+                </div>
+            </div>
+
+            <div class="side-col">
+                <div class="checklist-box">
+                    <h3>Чек-лист аудитора</h3>
+                    <ul>
+                        <li><b>Утечка данных</b> — данные передаются или хранятся небезопасно</li>
+                        <li><b>Подделка / фишинг</b> — поддельный домен, письмо, ссылка</li>
+                        <li><b>Обход аутентификации</b> — слабый пароль, отсутствие 2FA</li>
+                        <li><b>Социальная инженерия</b> — выманивание данных, давление</li>
+                    </ul>
+                </div>
+
+                <div id="findingsList"></div>
+                <div id="resultBox" class="hidden"></div>
+            </div>
+        </div>
+    `;
+    protectAllTextareas();
+}
+
+/* Статус-строка под шапкой */
+window.showStatus = function(text, warn) {
+    const bar = document.getElementById('statusBar');
+    if (!bar) return;
+    bar.textContent = text;
+    bar.className = 'status-bar' + (warn ? ' warn' : '');
+};
+window.hideStatus = function() {
+    const bar = document.getElementById('statusBar');
+    if (!bar) return;
+    bar.innerHTML = '&nbsp;';
+    bar.className = 'status-bar';
+};
+
+/* Клик по уязвимости без проверки */
+window.clickVuln = function(id) {
+    if (state.auditChecked) return;
+    if (!vulnerabilities[id]) return;
+    const v = vulnerabilities[id];
+    if (v.needsVerify) { clickVerify(id); return; }
+    const el = document.getElementById(v.elementId);
+    if (el) el.classList.add('found');
+    if (state.found.includes(id)) return;
+    state.found.push(id);
+    document.getElementById('foundCount').textContent = state.found.length;
+    renderFindings();
+};
+
+/* Клик по уязвимости с проверкой */
+window.clickVerify = function(id) {
+    if (state.auditChecked) return;
+    const v = vulnerabilities[id];
+    if (!v || !v.verify) return;
+
+    // Если уже проверяли — просто засчитываем
+    if (state.verifyDone[id]) {
+        const el = document.getElementById(v.elementId);
+        if (el) el.classList.add('found');
+        if (!state.found.includes(id)) {
+            state.found.push(id);
+            document.getElementById('foundCount').textContent = state.found.length;
+            renderFindings();
+        }
+        return;
+    }
+
+    showVerifyCard({
+        title: v.verify.title,
+        address: v.verify.address,
+        warning: v.verify.warning,
+        bad: v.verify.bad,
+        onConfirm: (isVuln) => {
+            state.verifyDone[id] = true;
+            if (isVuln) {
+                const el = document.getElementById(v.elementId);
+                if (el) el.classList.add('found');
+                if (!state.found.includes(id)) {
+                    state.found.push(id);
+                    document.getElementById('foundCount').textContent = state.found.length;
+                    renderFindings();
+                }
+            } else {
+                // студент решил, что это норма — не засчитываем, но помечаем, что проверял
+                const el = document.getElementById(v.elementId);
+                if (el) el.classList.add('missed');
+            }
+        }
+    });
+};
+
+/* Проверка ввода СНИЛС */
+window.checkSnils = function() {
+    if (state.auditChecked) return;
+    const val = document.getElementById('snilsInput').value.trim();
+    const msg = document.getElementById('snilsMsg');
+    msg.style.display = 'block';
+
+    // Демонстрируем отсутствие валидации
+    let accepted = true;
+    let reason = '';
+    if (val.length === 0) {
+        accepted = false;
+        reason = 'пустое значение';
+    } else if (!/^\d{3}-\d{3}-\d{3} \d{2}$/.test(val)) {
+        // любой неверный формат всё равно «принимается» формой
+        accepted = true;
+    }
+    // Проверим контрольное число для формата
+    let controlOk = false;
+    if (/^\d{3}-\d{3}-\d{3} \d{2}$/.test(val)) {
+        const digits = val.replace(/\D/g, '');
+        const base = digits.slice(0, 9);
+        const control = parseInt(digits.slice(9, 11), 10);
+        let sum = 0;
+        for (let i = 0; i < 9; i++) sum += parseInt(base[i], 10) * (9 - i);
+        controlOk = (sum % 101) % 100 === control;
+    }
+
+    if (!accepted) {
+        msg.style.color = '#a1222a';
+        msg.textContent = 'Форма не приняла пустое значение.';
+        return;
+    }
+
+    // Уязвимость: форма принимает любой ввод без ошибки
+    msg.style.color = '#856404';
+    let text = `Форма приняла значение «${val}» без ошибки. `;
+    if (!/^\d{3}-\d{3}-\d{3} \d{2}$/.test(val)) {
+        text += 'Формат не проверяется: нет маски, нет валидации. ';
+    } else if (!controlOk) {
+        text += 'Контрольное число не проверяется: СНИЛС невалиден, но форма его принимает. ';
+    } else {
+        text += 'Валидация формата есть, но контрольное число и происхождение данных не проверяются. ';
+    }
+    text += 'Это уязвимость категории «Утечка данных».';
+    msg.textContent = text;
+
+    // Засчитываем находку
+    const el = document.getElementById('snilsWrap');
+    if (el) el.classList.add('found');
+    if (!state.found.includes('v_snils')) {
+        state.found.push('v_snils');
+        document.getElementById('foundCount').textContent = state.found.length;
+        renderFindings();
+    }
+};
+
+function renderFindings() {
+    document.getElementById('findingsList').innerHTML = state.found.map(id => {
+        const v = vulnerabilities[id];
+        const f = state.findings[id] || {};
+        return `
+            <div class="finding-card" id="card_${id}">
+                <h4>Находка: ${v.title}</h4>
+                <select onchange="setCategory('${id}', this.value)">
+                    <option value="">— выберите категорию —</option>
+                    <option value="leak" ${f.category === 'leak' ? 'selected' : ''}>Утечка данных</option>
+                    <option value="phish" ${f.category === 'phish' ? 'selected' : ''}>Подделка / фишинг</option>
+                    <option value="auth" ${f.category === 'auth' ? 'selected' : ''}>Обход аутентификации</option>
+                    <option value="social" ${f.category === 'social' ? 'selected' : ''}>Социальная инженерия</option>
+                </select>
+                <textarea placeholder="Предложите меру защиты..." oninput="setMeasure('${id}', this.value)">${f.measure || ''}</textarea>
+            </div>
+        `;
+    }).join('');
+    protectAllTextareas();
+}
+
+window.setCategory = function(id, val) {
+    if (!state.findings[id]) state.findings[id] = {};
+    state.findings[id].category = val;
+};
+window.setMeasure = function(id, val) {
+    if (!state.findings[id]) state.findings[id] = {};
+    state.findings[id].measure = val;
+};
+
+window.checkAudit = function() {
+    state.auditChecked = true;
+    Object.keys(vulnerabilities).forEach(id => {
+        const el = document.getElementById(vulnerabilities[id].elementId);
+        if (el && !state.found.includes(id)) el.classList.add('missed');
+    });
+
+    let correctCat = 0, measures = 0;
+    Object.keys(state.findings).forEach(id => {
+        const f = state.findings[id], v = vulnerabilities[id];
+        if (f.category === v.correctCategory) correctCat++;
+        if (f.measure && f.measure.trim().length > 10) measures++;
+    });
+
+    const total = Object.keys(vulnerabilities).length;
+    const resultBox = document.getElementById('resultBox');
+    resultBox.classList.remove('hidden');
+
+    let html = `<h3 style="margin-bottom:12px;color:#0b2a4a;">Результат аудита</h3>`;
+    html += `<div style="background:#e3eef8;padding:14px 18px;border-radius:12px;margin-bottom:16px;font-size:0.92rem;">
+        Найдено: <b>${state.found.length} из ${total}</b><br>
+        Верно классифицировано: <b>${correctCat} из ${state.found.length || 1}</b><br>
+        Мер защиты предложено: <b>${measures} из ${state.found.length || 1}</b>
+    </div>`;
+
+    Object.keys(vulnerabilities).forEach(id => {
+        const v = vulnerabilities[id];
+        const wasFound = state.found.includes(id);
+        const f = state.findings[id] || {};
+        const catOk = f.category === v.correctCategory;
+        const measureOk = f.measure && f.measure.trim().length > 10;
+        html += `<div class="result-item ${wasFound && catOk ? 'ok' : ''}">
+            <b>${wasFound ? (catOk ? 'v' : '!') : 'x'} ${v.title}</b><br>
+            <span style="font-size:0.84rem;color:#5a6f7e;">
+                Категория: ${categoryMap[v.correctCategory]}${wasFound ? (catOk ? ' (верно)' : ' (неверно)') : ' (пропущено)'}<br>
+                ${measureOk ? 'Мера предложена.' : 'Мера не предложена.'}
+            </span><br>
+            <span style="font-size:0.84rem;color:#2d4a62;">${v.explanation}</span>
+        </div>`;
+    });
+
+    resultBox.innerHTML = html;
+    document.getElementById('checkBtn').disabled = true;
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'primary';
+    nextBtn.textContent = 'Перейти к разбору инцидента';
+    nextBtn.style.marginTop = '12px';
+    nextBtn.onclick = () => goStage(3);
+    resultBox.appendChild(nextBtn);
+};
+
+window.resetAudit = function() {
+    state.found = [];
+    state.findings = {};
+    state.auditChecked = false;
+    state.verifyDone = {};
+    document.getElementById('foundCount').textContent = '0';
+    document.querySelectorAll('.vuln').forEach(el => el.classList.remove('found', 'missed'));
+    document.getElementById('resultBox').classList.add('hidden');
+    document.getElementById('checkBtn').disabled = false;
+    document.getElementById('findingsList').innerHTML = '';
+    document.getElementById('snilsMsg').style.display = 'none';
+    document.getElementById('snilsInput').value = '123-456-789 00';
+};
+
+/*
+   ИНЦИДЕНТ
+*/
+const incidentLogs = [
+    { time: '10:14:02', event: 'Пользователь открыл форму оплаты', status: 'OK', sum: '—', id: 'req-8811' },
+    { time: '10:14:35', event: 'Нажата кнопка «Оплатить»', status: 'OK', sum: '1200 ₽', id: 'req-8811' },
+    { time: '10:14:36', event: 'Запрос в платёжный шлюз', status: 'SENT', sum: '1200 ₽', id: 'req-8811' },
+    { time: '10:14:41', event: 'Ответ шлюза: таймаут', status: 'TIMEOUT', sum: '1200 ₽', id: 'req-8811' },
+    { time: '10:14:42', event: 'Повторный запрос в шлюз (без проверки статуса)', status: 'SENT', sum: '1200 ₽', id: 'req-8811-R' },
+    { time: '10:14:47', event: 'Ответ шлюза: списание успешно', status: 'OK', sum: '1200 ₽', id: 'req-8811-R' },
+    { time: '10:14:50', event: 'Пользователь нажал «Оплатить» ещё раз', status: 'SENT', sum: '1200 ₽', id: 'req-8811-R2' },
+    { time: '10:14:55', event: 'Ответ шлюза: списание успешно', status: 'OK', sum: '1200 ₽', id: 'req-8811-R2' },
+    { time: '10:15:10', event: 'Портал показывает «Ошибка оплаты, попробуйте ещё раз»', status: 'ERROR', sum: '—', id: '—' },
+    { time: '10:16:00', event: 'Пользователь звонит в поддержку: «Списали дважды»', status: 'CALL', sum: '2400 ₽', id: '—' }
+];
+
+function renderIncident() {
+    updateTabs();
+    app.innerHTML = `
+        <div class="intro-block">
+            <b>Задание 3. Разбор инцидента.</b> Гражданин оплатил госпошлину через портал, но получил ошибку.
+            В банке видит <b>два списания по 1200 ₽</b>. Ниже — выгрузка логов. Разберитесь, что произошло,
+            и составьте инструкцию гражданину и рекомендацию сервису.
+        </div>
+
+        <div class="lab-card" style="border:1px solid #dbe4ec;border-radius:18px;padding:22px 24px;background:#fbfdff;margin-bottom:20px;">
+            <h3 style="font-size:1.05rem;color:#0b2a4a;margin-bottom:12px;">Выгрузка логов</h3>
+            <table class="log-table">
+                <thead>
+                    <tr><th>Время</th><th>Событие</th><th>Статус</th><th>Сумма</th><th>ID запроса</th></tr>
+                </thead>
+                <tbody>
+                    ${incidentLogs.map((l, i) => `
+                        <tr class="${l.status === 'TIMEOUT' || l.status === 'ERROR' || (i >= 4 && i <= 7) ? 'suspicious' : ''}">
+                            <td>${l.time}</td><td>${l.event}</td><td>${l.status}</td><td>${l.sum}</td><td>${l.id}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="question-block">
+            <label>1. Какой тип инцидента произошёл?</label>
+            <select id="incidentType" onchange="state.incidentType = this.value">
+                <option value="">— выберите —</option>
+                <option value="double">Двойное списание из-за повторной отправки запроса</option>
+                <option value="phish">Фишинг: подмена платёжной страницы</option>
+                <option value="leak">Утечка персональных данных</option>
+                <option value="auth">Обход аутентификации</option>
+            </select>
+        </div>
+
+        <div class="question-block">
+            <label>2. Опишите, что именно произошло по логам (2–3 предложения)</label>
+            <textarea id="incidentWhat" placeholder="По логам видно, что..." oninput="state.incidentWhat = this.value">${escapeHtml(state.incidentWhat)}</textarea>
+        </div>
+
+        <div class="question-block">
+            <label>3. Что делать гражданину прямо сейчас? (не менее 3 шагов)</label>
+            <textarea id="incidentCitizen" placeholder="1. ... 2. ... 3. ..." oninput="state.incidentCitizen = this.value">${escapeHtml(state.incidentCitizen)}</textarea>
+        </div>
+
+        <div class="question-block">
+            <label>4. Что должен исправить сервис, чтобы это не повторилось?</label>
+            <textarea id="incidentFix" placeholder="Например: идемпотентность платежа..." oninput="state.incidentFix = this.value">${escapeHtml(state.incidentFix)}</textarea>
+        </div>
+
+        <div class="btn-row">
+            <button class="primary" onclick="submitIncident()">Завершить и получить итог</button>
+        </div>
+
+        <div id="incidentResult" class="task3-result hidden"></div>
+    `;
+    protectAllTextareas();
+}
+
+window.submitIncident = function() {
+    state.incidentType = document.getElementById('incidentType').value;
+    state.incidentWhat = document.getElementById('incidentWhat').value.trim();
+    state.incidentCitizen = document.getElementById('incidentCitizen').value.trim();
+    state.incidentFix = document.getElementById('incidentFix').value.trim();
+    state.task3Submitted = true;
+
+    const res = document.getElementById('incidentResult');
+    res.classList.remove('hidden');
+
+    const typeOk = state.incidentType === 'double';
+    let html = `<b>Разбор инцидента</b><br><br>`;
+    html += `<b>Тип инцидента:</b> ${typeOk ? 'Верно — двойное списание из-за повторной отправки запроса' : 'Неверно. Правильно: двойное списание из-за повторной отправки запроса без проверки статуса.'}<br><br>`;
+    html += `<b>Что произошло по логам:</b> первый запрос ушёл в шлюз, но ответ пришёл с таймаутом. Портал, не проверив статус, отправил повторный запрос — и шлюз списал деньги ещё раз. Пользователь, увидев ошибку, нажал «Оплатить» снова — произошло третье списание. Итого: два успешных списания и одна ошибка на экране.<br><br>`;
+    html += `<b>Что делать гражданину:</b> сохранить скриншоты и чеки, позвонить в банк и в поддержку портала, написать заявление на возврат, при необходимости — обращение в ведомство.<br><br>`;
+    html += `<b>Что исправить сервису:</b> идемпотентность платежа (один запрос — один платёж), проверка статуса перед повтором, корректное отображение статуса пользователю, автоматический возврат при двойном списании.<br><br>`;
+    html += `<i>Ваши ответы сохранены и попадут в итоговый отчёт.</i>`;
+    res.innerHTML = html;
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'primary';
+    nextBtn.textContent = 'Перейти к итогу →';
+    nextBtn.style.marginTop = '14px';
+    nextBtn.onclick = () => goStage(4);
+    res.appendChild(nextBtn);
+};
+
+/*
+  ИТОГ
+*/
+function calcScore() {
+    const demoScore = state.demoChoice === 1 ? 1 : 0;
+
+    const total = Object.keys(vulnerabilities).length;
+    const found = state.found.length;
+    let catOk = 0, measures = 0;
+    Object.keys(state.findings).forEach(id => {
+        const f = state.findings[id], v = vulnerabilities[id];
+        if (f.category === v.correctCategory) catOk++;
+        if (f.measure && f.measure.trim().length > 10) measures++;
+    });
+    const auditScore = found ? (found / total) * 4 + (catOk / found) * 3 + (measures / found) * 3 : 0;
+
+    let task3Score = 0;
+    if (state.incidentType === 'double') task3Score += 4;
+    if (state.incidentWhat.length > 40) task3Score += 2;
+    if (state.incidentCitizen.length > 60) task3Score += 2;
+    if (state.incidentFix.length > 40) task3Score += 2;
+
+    const totalScore = demoScore + auditScore + task3Score;
+    return { demoScore, auditScore, task3Score, totalScore, max: 21 };
+}
+
+function renderFinal() {
+    updateTabs();
+    const s = calcScore();
+    const percent = (s.totalScore / s.max) * 100;
+    let levelText, levelClass;
+    if (percent < 50) { levelText = 'Низкий уровень'; levelClass = 'level-low'; }
+    else if (percent < 80) { levelText = 'Средний уровень'; levelClass = 'level-mid'; }
+    else { levelText = 'Высокий уровень'; levelClass = 'level-high'; }
+
+    app.innerHTML = `
+        <div class="final-block">
+            <h2 style="color:#0b2a4a;margin-bottom:12px;">Итог занятия</h2>
+            <div class="big">${s.totalScore.toFixed(1)} / ${s.max}</div>
+            <div class="level-badge ${levelClass}">${levelText}</div>
+            <div style="text-align:left;max-width:520px;margin:18px auto 0;font-size:0.95rem;color:#2d4a62;">
+                <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #cfe0d8;">
+                    <span>Задание 1 (обучающее):</span><b>${s.demoScore} / 1</b>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #cfe0d8;">
+                    <span>Задание 2 (аудит портала):</span><b>${s.auditScore.toFixed(1)} / 10</b>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #cfe0d8;">
+                    <span>Задание 3 (разбор инцидента):</span><b>${s.task3Score} / 10</b>
+                </div>
+            </div>
+        </div>
+        <div class="btn-row" style="justify-content:center;">
+            <button class="primary" onclick="downloadReport()">Скачать отчёт</button>
+            <button class="ghost" onclick="location.reload()">Пройти заново</button>
+        </div>
+    `;
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/[&<>"]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        if (m === '"') return '&quot;';
+        return m;
+    });
+}
+
+window.downloadReport = function() {
+    const now = new Date();
+    const s = calcScore();
+    const percent = ((s.totalScore / s.max) * 100).toFixed(0);
+    let level = percent < 50 ? 'Низкий' : (percent < 80 ? 'Средний' : 'Высокий');
+
+    let content = `ОТЧЁТ ПО АУДИТУ БЕЗОПАСНОСТИ ПОРТАЛА УСЛУГ\n`;
+    content += `Дата: ${now.toLocaleString('ru-RU')}\n`;
+    content += `ИТОГОВЫЙ БАЛЛ: ${s.totalScore.toFixed(1)} из ${s.max} (${percent}%) · УРОВЕНЬ: ${level}\n\n`;
+    content += `Задание 1 (обучающее): ${s.demoScore} / 1\n`;
+    content += `Задание 2 (аудит портала): ${s.auditScore.toFixed(1)} / 10\n`;
+    content += `Задание 3 (разбор инцидента): ${s.task3Score} / 10\n\n`;
+
+
+    content += `ЗАДАНИЕ 1. ОБУЧАЮЩЕЕ\n`;
+    content += `Выбранный ответ: ${state.demoChoice === 1 ? 'верный' : 'неверный'}\n\n`;
+
+
+    content += `ЗАДАНИЕ 2. АУДИТ ПОРТАЛА\n`;
+    content += `Найдено уязвимостей: ${state.found.length} из ${Object.keys(vulnerabilities).length}\n\n`;
+    Object.keys(vulnerabilities).forEach(id => {
+        const v = vulnerabilities[id];
+        const wasFound = state.found.includes(id);
+        const f = state.findings[id] || {};
+        content += `--- ${v.title} ---\n`;
+        content += `Статус: ${wasFound ? 'НАЙДЕНО' : 'ПРОПУЩЕНО'}\n`;
+        if (v.needsVerify) {
+            content += `Проверка признака: ${state.verifyDone[id] ? 'выполнена' : 'не выполнялась'}\n`;
+        }
+        content += `Правильная категория: ${categoryMap[v.correctCategory]}\n`;
+        if (wasFound) {
+            content += `Категория студента: ${f.category ? categoryMap[f.category] : '(не указана)'}\n`;
+            content += `Мера: ${f.measure || '(не указана)'}\n`;
+        }
+        content += `Разбор: ${v.explanation}\n\n`;
+    });
+
+
+    content += `ЗАДАНИЕ 3. РАЗБОР ИНЦИДЕНТА\n`;
+    content += `Тип инцидента: ${state.incidentType || '(не указан)'}\n`;
+    content += `Что произошло:\n${state.incidentWhat || '(нет ответа)'}\n\n`;
+    content += `Что делать гражданину:\n${state.incidentCitizen || '(нет ответа)'}\n\n`;
+    content += `Что исправить сервису:\n${state.incidentFix || '(нет ответа)'}\n\n`;
+
+
+    content += `ЖУРНАЛ ПОПЫТОК ВСТАВКИ\n`;
+    if (pasteAttempts.length === 0) content += `Попыток вставки не зафиксировано.\n`;
+    else pasteAttempts.forEach(p => content += `[${p.time}] поле «${p.field}»\n`);
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Отчёт_аудита_${now.toISOString().slice(0,10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
+/* 
+   ПЕРЕХОДЫ
+   */
+window.goStage = function(n) {
+    state.stage = n;
+    if (n === 1) renderDemo();
+    else if (n === 2) renderAudit();
+    else if (n === 3) renderIncident();
+    else if (n === 4) renderFinal();
+};
+
+renderDemo();
+</script>
+</body>
+</html>
